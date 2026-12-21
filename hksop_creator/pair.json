@@ -1,0 +1,167 @@
+{
+  "revision": "1",
+  "evidence": "teaching",
+  "models": [],
+  "mapping": {
+    "format": "HKSOP-Matrix/1",
+    "id": "Pair625",
+    "inputs": {
+      "I": {
+        "dx": 10,
+        "dh": -4,
+        "da": 0,
+        "db": 0
+      }
+    },
+    "units": {
+      "dx": "um",
+      "dh": "um",
+      "da": "urad",
+      "db": "urad"
+    },
+    "factors": {
+      "yaw1": {
+        "role": "control",
+        "unit": "urad",
+        "value": 0,
+        "range": [
+          -100,
+          100
+        ]
+      },
+      "pitch1": {
+        "role": "control",
+        "unit": "urad",
+        "value": 0,
+        "range": [
+          -100,
+          100
+        ]
+      },
+      "yaw2": {
+        "role": "control",
+        "unit": "urad",
+        "value": 0,
+        "range": [
+          -100,
+          100
+        ]
+      },
+      "pitch2": {
+        "role": "control",
+        "unit": "urad",
+        "value": 0,
+        "range": [
+          -100,
+          100
+        ]
+      }
+    },
+    "columns": [
+      "I.dx",
+      "I.dh",
+      "I.da",
+      "I.db",
+      "@yaw1",
+      "@pitch1",
+      "@yaw2",
+      "@pitch2"
+    ],
+    "rows": [
+      "O.dx",
+      "O.dh",
+      "O.da",
+      "O.db"
+    ],
+    "A": [
+      [
+        1,
+        0,
+        0.1,
+        0,
+        0.2,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0.1,
+        0,
+        0.2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        2
+      ]
+    ]
+  },
+  "layout": {
+    "height_mm": 62.5,
+    "size_mm": [
+      150,
+      50
+    ],
+    "motorized": 0,
+    "holes_mm": [
+      [
+        -25,
+        -12.5
+      ],
+      [
+        -25,
+        12.5
+      ],
+      [
+        25,
+        -12.5
+      ],
+      [
+        25,
+        12.5
+      ]
+    ],
+    "ports": {
+      "I": {
+        "offset_mm": [
+          -50,
+          0
+        ],
+        "direction": [
+          0,
+          1
+        ]
+      },
+      "O": {
+        "offset_mm": [
+          50,
+          0
+        ],
+        "direction": [
+          0,
+          1
+        ]
+      }
+    }
+  }
+}

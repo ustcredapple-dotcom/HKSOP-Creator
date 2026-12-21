@@ -1,0 +1,56 @@
+# HKSOP Creator
+
+**一个模块交付两个文件。** `module.step` 保存完整装配，`mapping.json` 保存 HKSOP/0.7 端口、映射、约束、安装基准、光高、控制属性和 STEP 摘要。日常布局可以把它当作一个器件。映射内部可以保留嵌套图，装调时再展开。
+
+![两镜模块的 STEP 投影与名义光轴](docs/teaching-view.png)
+
+## 生成可重放的教学装配
+
+```sh
+python3 -m pip install '.[cad]'
+hksop-creator demo Pair625
+hksop-creator demo Pair750 --height 75
+hksop-creator verify Pair625
+hksop-library read Pair625
+python3 -B -m unittest discover -s tests -v
+```
+
+左端沿 +Y 入射，第一面镜转向 +X，经过 100 mm 到达第二面镜，沿 +Y 出射。两个镜面中心分别位于局部坐标 (−50, 0) 和 (50, 0) mm。62.5 mm 与 75 mm 各有独立 ID、立柱、STEP 和映射。四个安装孔坐标落在 12.5 mm 网格上。
+
+![完整 CAD 的正交俯视图，橙线为名义光轴](docs/plan.png)
+
+[教学配方](hksop_creator/pair.json) 以局部展开坐标表达四个控制轴和四个输出量。两镜间距确定位置对第一块镜子转角的响应。镜架与调节钮为教学简模，未建立真实螺纹、弹性预紧、回差、额定载荷或运动扫掠模型。示例并非供应商实物，不能用于加工。
+
+## 封装自己的器件
+
+```sh
+hksop-creator pack recipe.json assembly.step MyModule
+hksop-creator verify MyModule
+hksop-library read MyModule | hksop trace
+```
+
+最后一条还需安装 [Layer](https://github.com/ustcredapple-dotcom/HKSOP-Layer)。目录已存在时停止，避免覆盖手头的版本。创建期间先在临时目录完成检查，然后一次提交两份文件。
+
+| 配方字段 | 内容 |
+| --- | --- |
+| `mapping` | HKSOP/0.7 源图，或使用命名行列的 HKSOP-Matrix/1 |
+| `models` | 源图需加载的模型列表，例如 `["bench@1"]`。纯矩阵使用空数组 |
+| `revision`、`evidence` | 版本字符串和证据标签。教学、名义、测量三种标签由作者声明 |
+| `layout` | 光高、XY 包络、外端口基准和传播方向、安装孔、是否电动。详见[模块契约](https://github.com/ustcredapple-dotcom/HKSOP-Library/blob/main/docs/module.md) |
+
+Creator 用 Open CASCADE 读回 STEP，检查传输根、闭合实体、正体积、装配底面和 XY 包络，并用 Library 复核映射和文件绑定。示例回归测试还单独检查两片镜的标称平面、反射方向、孔位、实体相交体积和垂直工具通道。对用户导入的任意 STEP，真实光学面和孔位仍需用对应实物证据核验。Creator 不向远端上传文件，所有输出都保留制造待验状态。
+
+## 四个项目怎样分工
+
+| 项目 | 它负责回答的问题 | 交给下游的内容 |
+| --- | --- | --- |
+| [Language](https://github.com/ustcredapple-dotcom/HKSOP-Language) | 给定的输入、输出和约束能否同时成立？ | 带单位的 V/F/C、组合、正算、反求与证据 |
+| [Library](https://github.com/ustcredapple-dotcom/HKSOP-Library) | 有什么器件？它暴露什么端口和可调能力？ | 型号、模型、工作范围、证据等级、模块读取接口 |
+| [Creator](https://github.com/ustcredapple-dotcom/HKSOP-Creator) | 如何把一个新器件交付成可复用模块？ | 一份完整 STEP 和一份与之绑定的映射 JSON |
+| [Layer](https://github.com/ustcredapple-dotcom/HKSOP-Layer) | 如何把需求变成能检查的俯视布局？ | 候选选择、光路连接、工程规范、摆放、复核和图纸 |
+
+[Planner](https://github.com/ustcredapple-dotcom/HKSOP-Planner) 独立处理上游空间规划，给出台面和接口条件。已有明确边界时，直接从 Layer 开始。现有模块足够时，无需重新运行 Creator。
+
+依赖方向为 `Library → Language`、`Creator → Library + Language`、`Layer → Library + Language`。Creator 与 Layer 通过模块文件交接，Layer 调用已封装的模块，内部旋钮需要追查时沿原始图展开。
+
+Build and verify a compact, portable optical module. STEP generation and validation use the optional CAD dependency. See [LICENSE](LICENSE).
