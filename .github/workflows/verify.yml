@@ -32,3 +32,6 @@ jobs:
           hksop-creator demo /tmp/Pair625
           hksop-creator verify /tmp/Pair625
           hksop-library read /tmp/Pair625
+          hksop-creator compose docs/examples/mount-wish.json /tmp/Mirror
+          hksop-creator verify /tmp/Mirror
+          hksop-library read /tmp/Mirror

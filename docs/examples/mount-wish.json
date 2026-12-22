@@ -1,0 +1,37 @@
+{
+  "format": "HKSOP-MountWish/1",
+  "station": "M",
+  "project_sha256": "9a600c21484437655991479928c16f9a7033bdf776cc652ca7f3d7c19be57e16",
+  "reference": "adjustable-1-45",
+  "kind": "mirror",
+  "anchor_mm": [
+    112.5,
+    100.0
+  ],
+  "target_mm": [
+    108.25,
+    100.0,
+    62.5
+  ],
+  "normal_az_deg": -45,
+  "radius_mm": 1.5,
+  "board_hole_diameter_mm": 6,
+  "axes": [],
+  "reserve": {
+    "x": 0.5,
+    "yaw": 1,
+    "pitch": 1
+  },
+  "stock_only": false,
+  "live": false,
+  "incident": [
+    0,
+    1,
+    0
+  ],
+  "outgoing": [
+    0.995512072986,
+    0.087781253412,
+    -0.035357659544
+  ]
+}

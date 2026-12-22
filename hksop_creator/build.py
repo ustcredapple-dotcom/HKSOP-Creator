@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from hksop_language import core, matrix
-from hksop_library import module
+from hksop_library import module, mounts
 
 
 def _geometry():
@@ -15,6 +15,15 @@ def _geometry():
     except ImportError as exc:
         raise core.Unknown("STEP operations require installation with the cad extra") from exc
     return cad
+
+
+def _inspect(step, meta):
+    report = _geometry().inspect(step, meta["layout"])
+    if mounts.is_mount(meta):
+        from hksop_creator import mount_cad
+
+        report["mount"] = mount_cad.inspect(step, meta["mount"])
+    return report
 
 
 def _create(recipe, output, write):
@@ -42,7 +51,7 @@ def _create(recipe, output, write):
         step = folder / module.STEP_NAME
         write(step)
         meta["step"] = module.step_info(step)
-        report = _geometry().inspect(step, meta["layout"])
+        report = _inspect(step, meta)
         (folder / module.MAP_NAME).write_text(core.dumps(request) + "\n", encoding="utf-8")
         module.read(folder)
         if target.exists() or target.is_symlink():
@@ -61,7 +70,7 @@ def pack(recipe, step, output):
 
 def verify(folder):
     doc = module.read(folder)["document"]
-    check = _geometry().inspect(Path(folder) / module.STEP_NAME, doc["meta"]["layout"])
+    check = _inspect(Path(folder) / module.STEP_NAME, doc["meta"])
     return dict(module=doc["meta"]["module"], geometry=check, manufacturing_released=False)
 
 
