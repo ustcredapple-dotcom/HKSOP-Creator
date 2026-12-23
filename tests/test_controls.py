@@ -85,6 +85,14 @@ class OriginalCAD(unittest.TestCase):
             verify = build.verify(folder, library=root)
             self.assertTrue(verify["geometry"]["model_verified"])
             self.assertEqual(verify["state"], "blocked")
+            unknown = verify["geometry"]["uncertain_contacts"]
+            pairs = {frozenset(row["parts"]) for row in unknown}
+            self.assertIn(frozenset(("S5-12", "S5-29")), pairs)
+            self.assertIn(frozenset(("S5-15", "S5-16")), pairs)
+            for row in unknown:
+                self.assertGreaterEqual(min(row["forward_mm3"], row["reverse_mm3"]), 0)
+            for row in verify["geometry"]["holder_internal_overlaps"]:
+                self.assertNotIn(frozenset(row["parts"]), pairs)
             contacts = verify["geometry"]["collisions"]
             self.assertTrue(any("LX7_base" in row["parts"] for row in contacts))
             (seat,) = [row for row in contacts if "S5-21" in row["parts"]]

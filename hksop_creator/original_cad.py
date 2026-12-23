@@ -12,10 +12,15 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.GeomAbs import GeomAbs_Cylinder
 from OCP.gp import gp_Trsf
-from OCP.TopAbs import TopAbs_FACE
+from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID
 
 from hksop_creator import cad
 from hksop_creator import mount_cad as step
+
+try:
+    from OCP.collections import List_TopoDS_Shape as ShapeList
+except ImportError:  # Open CASCADE 7
+    from OCP.TopTools import TopTools_ListOfShape as ShapeList
 
 MIRROR = "MIRROR_D25p4_T6_NOMINAL"
 UPRIGHT = {"UMA1-R10-S5", "M4x14-UMA1", "D2x8-1", "D2x8-2", "M3x8-FLAT", "M3x10-FLAT"}
@@ -208,22 +213,37 @@ def _properties(shape):
     return [prop.Mass(), *prop.CentreOfMass().Coord(), area.Mass(), *area.CentreOfMass().Coord()]
 
 
+def _common(a, b):
+    # Neither a previous pair nor reversing the operands should alter a source body.
+    args, tools = ShapeList(), ShapeList()
+    args.Append(a)
+    tools.Append(b)
+    common = BRepAlgoAPI_Common()
+    common.SetArguments(args)
+    common.SetTools(tools)
+    common.SetNonDestructive(True)
+    common.SetToFillHistory(False)
+    common.Build()
+    check(common.IsDone() and not common.Shape().IsNull(), "Solid intersection failed")
+    return sum(abs(cad.volume(piece)) for piece in cad.shapes(common.Shape(), TopAbs_SOLID))
+
+
 def _collisions(parts, boxes):
-    contacts = []
-    internal = []
+    contacts, internal, uncertain = [], [], []
     for a, b in combinations(parts, 2):
-        if any(
-            boxes[a][i + 3] <= boxes[b][i] + 1e-6 or boxes[b][i + 3] <= boxes[a][i] + 1e-6
-            for i in range(3)
-        ):
+        if any(boxes[a][i + 3] <= boxes[b][i] or boxes[b][i + 3] <= boxes[a][i] for i in range(3)):
             continue
-        op = BRepAlgoAPI_Common(parts[a], parts[b])
-        check(op.IsDone(), "Cannot check " + a + " / " + b)
-        volume = abs(cad.volume(op.Shape()))
-        if volume > 1e-6:
+        volume = _common(parts[a], parts[b])
+        reverse = _common(parts[b], parts[a])
+        issue = review.intersection_issue(a, b, volume, reverse)
+        if issue:
+            uncertain.append(
+                dict(parts=[a, b], forward_mm3=volume, reverse_mm3=reverse, reason=issue)
+            )
+        elif volume > 1e-6:
             target = internal if a.startswith("S5-") and b.startswith("S5-") else contacts
             target.append(dict(parts=[a, b], common_mm3=round(volume, 9)))
-    return contacts, internal
+    return contacts, internal, uncertain
 
 
 def _clearance(wish, pt, parts):
@@ -283,7 +303,7 @@ def inspect(path, wish, assembly):
         all(abs(measured[k] - v) < 1e-6 for k, v in solution["settings"].items()),
         "Control readback differs from requested offset or angle",
     )
-    collisions, internal = _collisions(parts, boxes)
+    collisions, internal, uncertain = _collisions(parts, boxes)
     envelope = [
         [op(values[i] for values in boxes.values()) for i in ids]
         for op, ids in ((min, range(3)), (max, range(3, 6)))
@@ -305,6 +325,7 @@ def inspect(path, wish, assembly):
         static_pairs=math.comb(len(parts), 2),
         collisions=collisions,
         holder_internal_overlaps=internal,
+        uncertain_contacts=uncertain,
         beam_clearance=_clearance(wish, pt, parts),
         scope="Original STEP body and pose check. Static review, no fit or travel approval.",
         model_verified=True,

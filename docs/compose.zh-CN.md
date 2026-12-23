@@ -20,6 +20,6 @@ hksop-library read M
 
 示例由 Layer 的 [三块组合工位](https://github.com/ustcredapple-dotcom/HKSOP-Layer/blob/main/docs/examples/original-controls.json)生成。模型原点位于板面柱脚中心。LX7 取原始正装或反装总成，按导轨变换滑片、端螺钉和载荷。AI21 的柱脚、下片、槽锁、上片、偏心螺钉与定位销各随自己的基准。L50 的固定臂不随俯仰转动。偏航上片接 L50 时对准相反的偏心孔。原件只做刚体变换，去掉参考板与重复的支承件。检查每件来源可读 `geometry.parts`，包括源记录、参考姿态和原实体名。
 
-`review.step` 是装镜评审模型，`review.json` 记录项目、工位、原件、映射、实际光高及限制。Creator 重新打开 STEP，核对成员、实体有效性、形状属性、安装孔、前表面、方向、静态交叠及两条局部光束的净空。`geometry.holder_internal_overlaps` 单列导入镜架内部的名义重叠。`geometry.collisions` 列出镜片与后座、跨组件接触等实算交叠。保留两项原始读数，勿自行按螺纹或装配关系豁免。
+`review.step` 是装镜评审模型，`review.json` 记录项目、工位、原件、映射、实际光高及限制。Creator 重新打开 STEP，核对成员、实体有效性、形状属性、安装孔、前表面、方向、静态交叠及两条局部光束的净空。`geometry.holder_internal_overlaps` 单列导入镜架内部的名义重叠。`geometry.collisions` 列出镜片与后座、跨组件接触等实算交叠。实体候选对按两个顺序分别求交。`geometry.uncertain_contacts` 保存结果不一致或原件已知不稳定的两次读数。此项既不计为已确认干涉，也不代表有净空。勿自行按螺纹或装配关系豁免。
 
 算例的横移为 −4.25 mm，偏航 +2.5°，俯仰 −1.5°，叠高后镜心为 87.5 mm。原中心 M4×30 会伸出滑片下方 2.6 mm。S5 后座与名义镜片也有交叠。命令成功写文件只表示完成建模。即使 `model_verified` 为真，仍须保持 `placement_allowed=false` 和 `manufacturing_released=false`。用 Layer 的 [评审回装](https://github.com/ustcredapple-dotcom/HKSOP-Layer/blob/main/docs/adjustable-modules.zh-CN.md)核对原板。
