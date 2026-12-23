@@ -6,7 +6,9 @@
 
 ## 从 Layer 的待制工位生成可调组件
 
-用 `hksop-creator create-customize start/result.json M --station M` 创建原件评审模型，再用 `hksop-creator verify M`。`compose` 是同一入口。必须挂接精确匹配的原件库。按 [Library 定义的机构](docs/compose.zh-CN.md)组合 LX7、AI21 和 L50，交付 `review.step` 与 `review.json`。装镜干涉、光高误差及未验证接口都保留，禁止当作已安装模块。
+Layer 发起实体设计时会自动调用 [批量交接](docs/compose.zh-CN.md#从-layer-接收整批工位)，每个缺口都必须有答案。已有原件能组合时，Creator 自动完成 STEP 导出和实际读回复核。其余工位保留为带原因的设计任务。一个工位缺数据不影响其他工位回传。
+
+需要单独复核某一镜架时，用 `hksop-creator create-customize start/result.json M --station M` 创建原件评审模型，再用 `hksop-creator verify M`。`compose` 是同一入口。必须挂接精确匹配的原件库。按 [Library 定义的机构](docs/compose.zh-CN.md)组合 LX7、AI21 和 L50，交付 `review.step` 与 `review.json`。装镜干涉、光高误差及未验证接口都保留，禁止当作已安装模块。
 
 ## 生成可重放的教学装配
 

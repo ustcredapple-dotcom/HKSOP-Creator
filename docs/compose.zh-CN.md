@@ -2,6 +2,19 @@
 
 `create-customize` 和 `compose` 走同一条原件路径。先让 Layer 选用满足条件的标准套件。有剩余偏移或预调需求的工位才交给 Creator。[原件表与机械约束](https://github.com/ustcredapple-dotcom/HKSOP-Library/blob/main/docs/mounts.zh-CN.md)列出可用型号、行程和接口。
 
+## 从 Layer 接收整批工位
+
+正常使用由 Layer 自动完成。故障恢复时可以用保存下来的 `creator-request.json` 单独排查。在同一环境中运行以下命令。
+
+```sh
+hksop-creator handoff before/creator-request.json batch
+hksop-creator handoff before/creator-request.json batch --replay
+```
+
+`batch/` 保存请求副本、`creator-receipt.json` 和按工单摘要命名的成对 `review-*.json`、`review-*.step`。回执按工位逐一给出选中的原件、设定值和下一步。缺载荷、超行程、没有原件包或 CAD 环境时，其他工位仍然继续。工位名不会转换成路径，输入不能选择要执行的脚本。回放从挂接原库重建预期姿态，再对返回的 STEP 实体、孔组、光心和光向做读回检查。只有原始工程对应的 Layer 复核可以认领这些工单。
+
+`review_blocked` 只准在复核图层回填。`needs_design` 需要新的接口、资料或设计，`model_unavailable` 需要恢复源文件或建模能力。即使整个批次命令成功，仍要看各工位状态。补齐资料后重新运行原 Layer 请求，新的回执由它自动接收。
+
 ## 生成与复核
 
 在 Creator 根目录安装带 CAD 的版本。将环境变量设为本机**原件包**的绝对路径，目录应含 `library.json` 和 `assets/`。若已经用 Layer 关联器件库，两个命令使用同一个 `HKSOP_HOME` 即可。公开源码只含零件定义及校验值。
