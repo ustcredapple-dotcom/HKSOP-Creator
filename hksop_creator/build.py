@@ -68,7 +68,13 @@ def pack(recipe, step, output):
     return _create(core.loads(core.dumps(recipe)), output, lambda dst: shutil.copyfile(path, dst))
 
 
-def verify(folder):
+def verify(folder, *, library=None):
+    from hksop_library import review
+
+    if (Path(folder) / review.REPORT).exists():
+        from hksop_creator import compose
+
+        return compose.verify(folder, library=library)
     doc = module.read(folder)["document"]
     check = _inspect(Path(folder) / module.STEP_NAME, doc["meta"])
     return dict(module=doc["meta"]["module"], geometry=check, manufacturing_released=False)

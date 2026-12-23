@@ -6,7 +6,7 @@
 
 ## 从 Layer 的待制工位生成可调组件
 
-用 `hksop-creator compose start/result.json M --station M`，再用 `hksop-creator verify M`。Creator 组合板面 X、Y 位移、偏航和俯仰块，交回两文件模块。见[完整算例和回装方法](docs/compose.zh-CN.md)。这些组件按名义尺寸设计，仍需实物验证。
+用 `hksop-creator create-customize start/result.json M --station M` 创建原件评审模型，再用 `hksop-creator verify M`。`compose` 是同一入口。必须挂接精确匹配的原件库。按 [Library 定义的机构](docs/compose.zh-CN.md)组合 LX7、AI21 和 L50，交付 `review.step` 与 `review.json`。装镜干涉、光高误差及未验证接口都保留，禁止当作已安装模块。
 
 ## 生成可重放的教学装配
 

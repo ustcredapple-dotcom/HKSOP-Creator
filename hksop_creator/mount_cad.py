@@ -24,8 +24,10 @@ except ImportError:
     from OCP.TDF import TDF_LabelSequence
 from hksop_language.core import check
 from hksop_library import mounts
+from OCP.TDF import TDF_Label
 from OCP.TDocStd import TDocStd_Document
 from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
+from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 
@@ -255,7 +257,7 @@ def write(path, parts):
     Name.Set_s(root, Text("AdjustableMount"))
     for name, shape in parts.items():
         tag = tool.NewShape()
-        tool.SetShape(tag, shape)
+        tool.SetShape(tag, shape.Located(TopLoc_Location()))
         Name.Set_s(tag, Text(name))
         child = tool.AddComponent(root, tag, shape.Location())
         Name.Set_s(child, Text(name))
@@ -269,7 +271,7 @@ def write(path, parts):
         )
 
 
-def read(path):
+def read(path, *, nested=False):
     doc, tool = _document()
     with cad._quiet():
         reader = STEPCAFControl_Reader()
@@ -285,17 +287,30 @@ def read(path):
         "Expected one named assembly",
     )
     output = {}
-    for j in range(1, children.Length() + 1):
-        item = children.Value(j)
-        name = Name()
-        check(item.FindAttribute(Name.GetID_s(), name), "Missing mount part name")
-        key = name.Get().ToExtString()
-        shape = XCAFDoc_ShapeTool.GetShape_s(item)
-        check(
-            key and key not in output and len(list(cad.shapes(shape, TopAbs_SOLID))) == 1,
-            "Every mount part must be one named solid",
-        )
-        output[key] = shape
+
+    def collect(labels, parent, depth):
+        check(depth <= 6, "Unexpected depth in original assembly")
+        for j in range(1, labels.Length() + 1):
+            item = labels.Value(j)
+            shape = XCAFDoc_ShapeTool.GetShape_s(item).Moved(parent)
+            if nested:
+                ref = TDF_Label()
+                group = TDF_LabelSequence()
+                if XCAFDoc_ShapeTool.GetReferredShape_s(
+                    item, ref
+                ) and XCAFDoc_ShapeTool.GetComponents_s(ref, group):
+                    collect(group, shape.Location(), depth + 1)
+                    continue
+            name = Name()
+            check(item.FindAttribute(Name.GetID_s(), name), "Missing mount part name")
+            key = name.Get().ToExtString()
+            check(
+                key and key not in output and len(list(cad.shapes(shape, TopAbs_SOLID))) == 1,
+                "Every mount part must be one named solid",
+            )
+            output[key] = shape
+
+    collect(children, TopLoc_Location(), 0)
     return output
 
 

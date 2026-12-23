@@ -13,7 +13,35 @@ from hksop_creator import build, compose
 
 
 def example():
-    return core.loads((Path(__file__).parents[1] / "docs/examples/mount-wish.json").read_text())
+    return core.loads((Path(__file__).parents[1] / "tests/fixtures/archived-v1.json").read_text())
+
+
+def replay(source, output, station=None):
+    """Build a pre-v2 fixture to exercise the archived module reader."""
+    wish = compose.select(source, station)
+    plan = mounts.legacy_solve(wish)
+    if plan["state"] != "candidate":
+        return dict(plan, station=wish["station"], written=False)
+    recipe = mounts.legacy_recipe(wish)
+    build._geometry()
+    from hksop_creator import mount_cad
+
+    meta = recipe["mapping"]["meta"]["mount"]
+    parts = mount_cad.assemble(meta)
+
+    def writer(path):
+        mount_cad.write(path, parts)
+
+    result = build._create(recipe, output, writer)
+    return dict(
+        result,
+        state="candidate",
+        station=wish["station"],
+        written=True,
+        settings=plan["settings"],
+        blocks=plan["blocks"],
+        unverified=plan["unverified"],
+    )
 
 
 class Selection(unittest.TestCase):
@@ -49,7 +77,7 @@ class Selection(unittest.TestCase):
 
 
 @unittest.skipUnless(find_spec("OCP"), "CAD extra required")
-class Geometry(unittest.TestCase):
+class ArchivedGeometry(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -58,11 +86,11 @@ class Geometry(unittest.TestCase):
     def test_measure_the_returned_face_and_full_xy_assembly(self):
         w = example()
         w["target_mm"][1] += 4
-        r = compose.compose(w, self.path)
+        r = replay(w, self.path)
         g = r["geometry"]["mount"]
         reference = dict(x=-4.25, y=4, yaw=2.5, pitch=-1.5)
         self.assertEqual(r["settings"], reference)
-        self.assertEqual(set(g["parts"]), mounts.part_names(mounts.solve(w)))
+        self.assertEqual(set(g["parts"]), mounts.part_names(mounts.legacy_solve(w)))
         self.assertEqual(g["static_pairs"], math.comb(len(g["parts"]), 2))
         self.assertTrue(all(p["margin_mm"] > 0 for p in g["beam_clearance"]))
         self.assertEqual(g["mounting_offsets_mm"], mounts.HOLES)
@@ -73,7 +101,7 @@ class Geometry(unittest.TestCase):
         self.assertFalse(build.verify(self.path)["manufacturing_released"])
         self.assertEqual(len(list(self.path.iterdir())), 2)
         with self.assertRaises(FileExistsError):
-            compose.compose(w, self.path)
+            replay(w, self.path)
         step = self.path / module.STEP_NAME
         step.write_bytes(step.read_bytes() + b" ")
         with self.assertRaisesRegex(ValueError, "binding"):
@@ -90,7 +118,7 @@ class Geometry(unittest.TestCase):
                     outgoing=mounts.reflect([0, 1, 0], normal),
                 )
             )
-            r = compose.compose(w, self.path.with_name(str(j)))
+            r = replay(w, self.path.with_name(str(j)))
             self.assertTrue(r["written"])
             self.assertEqual(r["settings"], dict(x=x, y=y, yaw=yaw, pitch=pitch))
             self.assertLess(math.dist(r["geometry"]["mount"]["outgoing"], w["outgoing"]), 1e-8)
@@ -98,9 +126,9 @@ class Geometry(unittest.TestCase):
     def test_housing_obstruction_cannot_be_approved_by_the_mapping(self):
         # Reflection fits the face aperture in isolation, but clips the arm.
         w = dict(example(), radius_mm=7, reserve={})
-        self.assertEqual(mounts.solve(w)["state"], "candidate")
+        self.assertEqual(mounts.legacy_solve(w)["state"], "candidate")
         with self.assertRaisesRegex(ValueError, "envelope"):
-            compose.compose(w, self.path)
+            replay(w, self.path)
         self.assertFalse(self.path.exists())
 
     def test_through_seat_and_swapped_insert(self):
@@ -118,7 +146,7 @@ class Geometry(unittest.TestCase):
                 reserve={},
             )
         )
-        r = compose.compose(w, self.path)
+        r = replay(w, self.path)
         self.assertEqual(
             [b["id"] for b in r["blocks"]], ["Foot50", "SlideY7", "RigidSeat", "Blank25"]
         )
@@ -128,5 +156,5 @@ class Geometry(unittest.TestCase):
         mount_cad.write(path, parts)
         new = self.path.with_name("altered")
         with self.assertRaisesRegex(ValueError, "extent"):
-            build.pack(mounts.recipe(w), path, new)
+            build.pack(mounts.legacy_recipe(w), path, new)
         self.assertFalse(new.exists())

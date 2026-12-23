@@ -1,37 +1,93 @@
 {
-  "format": "HKSOP-MountWish/1",
+  "format": "HKSOP-MountWish/2",
   "station": "M",
-  "project_sha256": "9a600c21484437655991479928c16f9a7033bdf776cc652ca7f3d7c19be57e16",
-  "reference": "adjustable-1-45",
+  "project_sha256": "e0ac2757751d4add5f65bccbd3065042a8df7d46401922ea6973df66c83edeb3",
+  "reference": "custom",
   "kind": "mirror",
   "anchor_mm": [
-    112.5,
-    100.0
+    150,
+    125
   ],
   "target_mm": [
-    108.25,
-    100.0,
-    62.5
+    {
+      "$q": [
+        583,
+        4
+      ]
+    },
+    125,
+    {
+      "$q": [
+        175,
+        2
+      ]
+    }
   ],
-  "normal_az_deg": -45,
-  "radius_mm": 1.5,
-  "board_hole_diameter_mm": 6,
-  "axes": [],
-  "reserve": {
-    "x": 0.5,
-    "yaw": 1,
-    "pitch": 1
+  "normal_az_deg": 90,
+  "radius_mm": {
+    "$q": [
+      3,
+      2
+    ]
   },
+  "axes": [],
+  "reserve": {},
   "stock_only": false,
   "live": false,
   "incident": [
-    0,
-    1,
+    {
+      "$q": [
+        707106781187,
+        1000000000000
+      ]
+    },
+    {
+      "$q": [
+        -707106781187,
+        1000000000000
+      ]
+    },
     0
   ],
   "outgoing": [
-    0.995512072986,
-    0.087781253412,
-    -0.035357659544
+    {
+      "$q": [
+        642831683281,
+        1000000000000
+      ]
+    },
+    {
+      "$q": [
+        382517495921,
+        500000000000
+      ]
+    },
+    {
+      "$q": [
+        -19293057219,
+        500000000000
+      ]
+    }
+  ],
+  "board_hole_diameter_mm": 6,
+  "board_pitch_mm": {
+    "$q": [
+      25,
+      2
+    ]
+  },
+  "board_origin_mm": [
+    {
+      "$q": [
+        25,
+        2
+      ]
+    },
+    {
+      "$q": [
+        25,
+        2
+      ]
+    }
   ]
 }

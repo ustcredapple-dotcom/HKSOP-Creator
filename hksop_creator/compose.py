@@ -1,14 +1,17 @@
 """Resolve one outstanding station at a time, leaving unchanged requests reusable."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from hksop_language import core
-from hksop_library import mounts
+from hksop_library import controls, mounts, review
 
 from hksop_creator import build
 
 
 def select(source, station=None):
     """Accept a standalone wish or the unchanged result of a Layer layout."""
-    if source.get("format") == mounts.WISH:
+    if source.get("format") in (mounts.WISH, controls.WISH):
         core.check(station in (None, source["station"]), "Wrong station")
         return source
     core.check(
@@ -27,29 +30,58 @@ def select(source, station=None):
     return wish
 
 
-def compose(source, output, station=None):
-    """Select the minimum set of compatible blocks and atomically make one module."""
-    wish = select(source, station)
-    plan = mounts.solve(wish)
-    if plan["state"] != "candidate":
-        return dict(plan, station=wish["station"], written=False)
-    recipe = mounts.recipe(wish)
-    build._geometry()
-    from hksop_creator import mount_cad
+def compose(source, output, station=None, *, library=None):
+    """Make a review from the original registered STEP poses or leave the wish open."""
+    wish = mounts.exact(select(source, station))
+    plan = controls.solve(wish)
+    result = dict(plan, station=wish["station"], written=False)
+    if "configuration" not in plan:
+        return result
+    target = Path(output)
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(f"Output already exists: {target}")
+    try:
+        root = review.attached(library)
+        build._geometry()
+        from hksop_creator import original_cad
 
-    meta = recipe["mapping"]["meta"]["mount"]
-    parts = mount_cad.assemble(meta)
-
-    def writer(path):
-        mount_cad.write(path, parts)
-
-    result = build._create(recipe, output, writer)
+        assembly = original_cad.Assembly(plan, root).build()
+    except core.Unknown as exc:
+        return dict(result, state="unknown", reason=str(exc))
+    target.parent.mkdir(exist_ok=True, parents=True)
+    with TemporaryDirectory(dir=target.parent) as temp:
+        folder = Path(temp) / "preset"
+        folder.mkdir()
+        path = folder / review.STEP
+        original_cad.step.write(path, assembly.parts)
+        doc = review.document(wish, assembly.revision, review.step_info(path))
+        geometry = original_cad.inspect(path, wish, assembly)
+        (folder / review.REPORT).write_text(core.dumps(doc) + "\n", encoding="utf-8")
+        review.read(folder)
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(target)
+        folder.rename(target)
     return dict(
         result,
-        state="candidate",
-        station=wish["station"],
         written=True,
-        settings=plan["settings"],
-        blocks=plan["blocks"],
-        unverified=plan["unverified"],
+        step=doc["step"],
+        library_revision=assembly.revision,
+        geometry=geometry,
+    )
+
+
+def verify(folder, *, library=None):
+    """Reconstruct original poses and measure the actual exchange, never trust a cached result."""
+    doc = review.read(folder)
+    build._geometry()
+    from hksop_creator import original_cad
+
+    assembly = original_cad.Assembly(doc["solution"], library).build()
+    geometry = original_cad.inspect(Path(folder) / review.STEP, doc["wish"], assembly)
+    return dict(
+        doc["solution"],
+        station=doc["wish"]["station"],
+        step=doc["step"],
+        geometry=geometry,
+        library_revision=assembly.revision,
     )

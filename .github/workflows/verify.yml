@@ -32,6 +32,7 @@ jobs:
           hksop-creator demo /tmp/Pair625
           hksop-creator verify /tmp/Pair625
           hksop-library read /tmp/Pair625
-          hksop-creator compose docs/examples/mount-wish.json /tmp/Mirror
-          hksop-creator verify /tmp/Mirror
-          hksop-library read /tmp/Mirror
+          hksop-library mount-blocks > /tmp/controls.json
+          if hksop-creator create-customize docs/examples/mount-wish.json /tmp/Mirror > /tmp/pending.json; then exit 1; fi
+          test ! -e /tmp/Mirror
+          python -c 'import json; r=json.load(open("/tmp/pending.json")); assert not r["written"] and [s["id"] for s in r["blocks"]] == ["LX7-R0","AI21-C-R0","L50-UP-C-R1"]'
