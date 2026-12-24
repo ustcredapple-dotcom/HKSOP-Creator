@@ -37,9 +37,34 @@ def main():
     v = cmds.add_parser("verify")
     v.add_argument("folder")
     v.add_argument("--library", type=Path)
+    e = cmds.add_parser("envelope", help="Build review-only STEP box envelopes")
+    e.add_argument("output", type=Path, help="New directory for digest-named reference files")
+    e.add_argument("sources", nargs="+", type=Path)
+    e = cmds.add_parser("inspect-step", help="Check unbundled STEP solids and dimensions")
+    e.add_argument("sources", nargs="+", type=Path)
     args = cli.parse_args()
     try:
-        if args.action == "handoff":
+        if args.action in ("envelope", "inspect-step"):
+            from hksop_creator import envelope
+
+            if args.action == "envelope":
+                args.output.mkdir()
+            r = []
+            for source in args.sources:
+                try:
+                    if args.action == "envelope":
+                        digest = envelope._hash(source)
+                        target = args.output / (digest + ".step")
+                        report = envelope.write(source, target)
+                        core.check(report["source_sha256"] == digest, "Input changed")
+                    else:
+                        report = envelope.measure(source)
+                    r.append(dict(source=source.name, **report))
+                except (ValueError, OSError, RuntimeError, ArithmeticError) as exc:
+                    r.append(dict(source=source.name, error=str(exc)))
+            print(core.dumps(r))
+            return int(any("error" in item for item in r))
+        elif args.action == "handoff":
             fn = handoff.verify if args.replay else handoff.create
             r = fn(
                 core.loads(args.input.read_text(encoding="utf-8")),

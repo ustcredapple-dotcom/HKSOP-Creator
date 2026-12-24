@@ -66,3 +66,16 @@ Creator 用 Open CASCADE 读回 STEP，检查传输根、闭合实体、正体�
 依赖方向为 `Library → Language`、`Creator → Library + Language`、`Layer → Library + Language`。Creator 与 Layer 通过模块文件交接，Layer 调用已封装的模块，内部旋钮需要追查时沿原始图展开。
 
 Build and verify a compact, portable optical module. STEP generation and validation use the optional CAD dependency. See [LICENSE](LICENSE).
+
+## 检查独立 STEP 和制作占位
+
+安装 CAD 扩展后，可以在不改变任何模块或原件的情况下检查自制件，或用获准使用的 STEP 测量名义外形。
+
+```sh
+hksop-creator inspect-step part.step
+hksop-creator envelope review-boxes assembly.step
+```
+
+第一条读回独立实体、体积和边界。第二条使用新的目录，按输入的 SHA-256 命名文件。它在每个实体自身的坐标系内将外形尺寸向外取到 0.1 mm，以新建长方体保留各自位置。开放曲面或超过 512 个实体时只输出一个整体盒。生成后核对实体数和整体边界，再返回输入、输出校验值。输入存在未能传入的根时保留错误。批处理中任何一件失败都返回非零状态。
+
+文件供占地审阅，缺少孔、接合面、内部空腔及光学面。不能作为安装依据或原始 STEP 使用。包含物料关系和厂家获取地址的实例见 [Library 工程目录](https://github.com/ustcredapple-dotcom/HKSOP-Library/tree/main/engineering)。
