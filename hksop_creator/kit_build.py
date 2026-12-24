@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from hksop_language.core import check
-from hksop_library import kit_files
+from hksop_library import fittings, kit_files
 
 
 def _pose(shape, matrix):
@@ -126,9 +126,11 @@ def _inspect(path, doc, bindings):
         BRepGProp.VolumeProperties_s(solid, prop)
         if not (prop.Mass() > 0 and BRepCheck_Analyzer(solid).IsValid()):
             invalid.append(label)
-        if i is None:
-            continue
-        exp = doc["targets"][i]
+        exp = doc.get("revision_targets", {}).get(label)
+        if exp is None:
+            if i is None:
+                continue
+            exp = doc["targets"][i]
         surface = GProp_GProps()
         BRepGProp.SurfaceProperties_s(solid, surface)
         d = dict(
@@ -176,6 +178,12 @@ def _one(job):
     )
     try:
         parts, bindings, failed = _assemble(doc, paths)
+        if "fittings" in doc:
+            from hksop_creator import hardware
+
+            report["fittings"], report["unregistered_bom"] = hardware.apply_fittings(
+                doc["engineering_root"], doc, parts, bindings
+            )
         report["unavailable"] = failed
         missing = set(range(len(doc["targets"]))) - set(bindings.values())
         report["unmapped"] = sorted(missing - {int(j) for j in report["replacements"]})
@@ -188,7 +196,8 @@ def _one(job):
                 if report["unmapped"] or doc["free_faces"] or failed:
                     status = "partial"
                 elif (
-                    report["warnings"]
+                    report.get("fittings", {}).get("issues")
+                    or report["warnings"]
                     or report["replacements"]
                     or report["invalid"]
                     or report["deviations"]
@@ -207,7 +216,17 @@ def _one(job):
                     bindings=bindings,
                     status=status,
                 )
-                path.rename(output / filename)
+                if doc.get("compress_step"):
+                    import zipfile
+
+                    report["file"] = filename + ".zip"
+                    report["uncompressed_bytes"] = path.stat().st_size
+                    packed = output / report["file"]
+                    with zipfile.ZipFile(packed, "x", zipfile.ZIP_DEFLATED, compresslevel=4) as z:
+                        z.write(path, filename)
+                    report["archive_sha256"] = kit_files.digest(packed)
+                else:
+                    path.rename(output / filename)
         else:
             report.update(status="missing")
     except Exception as exc:
@@ -216,7 +235,18 @@ def _one(job):
     return {k: v for k, v in report.items() if k not in ("bindings", "replacements")}
 
 
-def build(root, output, ids, cache, *, offline=False, workers=2, downloads=6, supplied=None):
+def build(
+    root,
+    output,
+    ids,
+    cache,
+    *,
+    offline=False,
+    workers=2,
+    downloads=6,
+    supplied=None,
+    compress_step=False,
+):
     from collections import Counter
 
     check(1 <= workers <= 8, "Expected 1–8 CAD workers")
@@ -231,16 +261,22 @@ def build(root, output, ids, cache, *, offline=False, workers=2, downloads=6, su
         manufacturing_released=False,
         files=len(paths),
         all_kits=not ids,
+        compress_step=compress_step,
         index_sha256=kit_files.digest(Path(root) / "assemblies" / "index.json"),
         supplier_files=sum(v["kind"] == "vendor" for v in sources.values()),
         unavailable=errors,
         kits={},
     )
+    revised, digest = fittings.read(root, docs)
+    report["fittings_index"] = digest
     jobs = []
     for key, doc in docs.items():
         folder = output / key
         folder.mkdir()
         doc["warnings"] = kit_files.warnings(doc, sources)
+        doc["compress_step"] = compress_step
+        doc["engineering_root"] = Path(root)
+        doc["fittings"] = revised[key]
         jobs.append((doc, paths, folder))
     with ProcessPoolExecutor(max_workers=workers) as pool:
         for row in pool.map(_one, jobs):

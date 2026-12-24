@@ -56,12 +56,60 @@ def main():
     kits.add_argument("--root", type=Path, required=True)
     kits.add_argument("--cache", type=Path, required=True)
     kits.add_argument("--supplied", type=Path, help="Optional user-owned originals by digest")
+    kits.add_argument("--compress-step", action="store_true", help="One lossless ZIP per STEP")
     kits.add_argument("--offline", action="store_true")
     kits.add_argument("--all", action="store_true")
     kits.add_argument("--workers", type=int, default=2)
     kits.add_argument("--downloads", type=int, default=6)
+    fit = cmds.add_parser("plan-fittings", help="Compile HX mounting changes and BOM poses")
+    fit.add_argument("output", type=Path)
+    fit.add_argument("ids", nargs="*")
+    fit.add_argument("--root", type=Path, required=True)
+    fit.add_argument("--cache", type=Path, required=True)
+    fit.add_argument("--offline", action="store_true")
+    fit.add_argument("--prior-drive", type=Path)
+    fit.add_argument("--without-drive", action="store_true")
+    fit.add_argument("--workers", type=int, default=2)
+    pack = cmds.add_parser("pack-fittings", help="Freeze audited part and hardware plans")
+    pack.add_argument("output", type=Path)
+    pack.add_argument("folders", nargs="+", type=Path)
+    pack.add_argument("--root", type=Path, required=True)
+    audit = cmds.add_parser("check-fittings", help="Intersections with added hardware")
+    audit.add_argument("folder", type=Path)
+    audit.add_argument("ids", nargs="*")
+    audit.add_argument("--root", type=Path, required=True)
+    audit.add_argument("--all-parts", action="store_true")
+    audit.add_argument("--workers", type=int, default=2)
     args = cli.parse_args()
     try:
+        if args.action == "check-fittings":
+            from hksop_creator import fastener_check
+
+            rows = fastener_check.audit(
+                args.folder, args.ids, args.root, args.workers, args.all_parts
+            )
+            print(core.dumps(rows))
+            return int(any(r["unknown"] or r["overlap"] for r in rows))
+        if args.action == "pack-fittings":
+            from hksop_creator import hardware
+
+            print(core.dumps(hardware.pack(args.root, args.folders, args.output)))
+            return 0
+        if args.action == "plan-fittings":
+            from hksop_creator import hardware
+
+            result = hardware.plan(
+                args.root,
+                args.output,
+                args.ids,
+                args.cache,
+                workers=args.workers,
+                offline=args.offline,
+                motor=not args.without_drive,
+                prior=args.prior_drive,
+            )
+            print(core.dumps(result))
+            return int(bool(result["errors"]))
         if args.action == "assemble-kits":
             from hksop_creator import kit_build
 
@@ -75,6 +123,7 @@ def main():
                 workers=args.workers,
                 downloads=args.downloads,
                 supplied=args.supplied,
+                compress_step=args.compress_step,
             )
             print(core.dumps(result))
             return int(set(result["counts"]) != {"reproduced"})
