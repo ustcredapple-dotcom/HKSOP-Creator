@@ -251,10 +251,10 @@ def _document():
     return doc, XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
 
 
-def write(path, parts):
+def write(path, parts, *, title="AdjustableMount"):
     doc, tool = _document()
     root = tool.NewShape()
-    Name.Set_s(root, Text("AdjustableMount"))
+    Name.Set_s(root, Text(title))
     for name, shape in parts.items():
         tag = tool.NewShape()
         tool.SetShape(tag, shape.Located(TopLoc_Location()))

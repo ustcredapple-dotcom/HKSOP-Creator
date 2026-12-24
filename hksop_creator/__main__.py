@@ -42,9 +42,60 @@ def main():
     e.add_argument("sources", nargs="+", type=Path)
     e = cmds.add_parser("inspect-step", help="Check unbundled STEP solids and dimensions")
     e.add_argument("sources", nargs="+", type=Path)
+    scan = cmds.add_parser("measure-parts", help="Measure STEP occurrences for registration")
+    scan.add_argument("output", type=Path)
+    scan.add_argument("sources", nargs="+", type=Path)
+    reg = cmds.add_parser("register-kit", help="Recover rigid assembly poses for review")
+    reg.add_argument("root", type=Path)
+    reg.add_argument("measurements", type=Path)
+    reg.add_argument("output", type=Path)
+    reg.add_argument("ids", nargs="*")
+    kits = cmds.add_parser("assemble-kits", help="Reconstruct named 3D assemblies")
+    kits.add_argument("output", type=Path)
+    kits.add_argument("ids", nargs="*")
+    kits.add_argument("--root", type=Path, required=True)
+    kits.add_argument("--cache", type=Path, required=True)
+    kits.add_argument("--supplied", type=Path, help="Optional user-owned originals by digest")
+    kits.add_argument("--offline", action="store_true")
+    kits.add_argument("--all", action="store_true")
+    kits.add_argument("--workers", type=int, default=2)
+    kits.add_argument("--downloads", type=int, default=6)
     args = cli.parse_args()
     try:
-        if args.action in ("envelope", "inspect-step"):
+        if args.action == "assemble-kits":
+            from hksop_creator import kit_build
+
+            core.check(bool(args.ids) != args.all, "Provide kit IDs or --all")
+            result = kit_build.build(
+                args.root,
+                args.output,
+                args.ids,
+                args.cache,
+                offline=args.offline,
+                workers=args.workers,
+                downloads=args.downloads,
+                supplied=args.supplied,
+            )
+            print(core.dumps(result))
+            return int(set(result["counts"]) != {"reproduced"})
+        elif args.action == "register-kit":
+            from hksop_creator import fit
+
+            fit.batch(args.root, args.measurements, args.output, args.ids)
+            return 0
+        elif args.action == "measure-parts":
+            from hksop_creator import registration
+
+            args.output.mkdir(exist_ok=True)
+            failed = False
+            for source in args.sources:
+                try:
+                    print(core.dumps(registration.scan(source, args.output)), flush=True)
+                except (RuntimeError, ValueError, ArithmeticError, OSError) as exc:
+                    failed = True
+                    print(core.dumps(dict(source=source.name, error=str(exc))), flush=True)
+            return int(failed)
+        elif args.action in ("envelope", "inspect-step"):
             from hksop_creator import envelope
 
             if args.action == "envelope":

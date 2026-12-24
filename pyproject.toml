@@ -4,18 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hksop-creator"
-version = "1.4.0"
+version = "1.5.0"
 description = "Create a reusable optical module from STEP geometry and a typed mapping"
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.11"
 dependencies = [
     "hksop-language @ git+https://github.com/ustcredapple-dotcom/HKSOP-Language.git@b66576991c24386bc03a4cae63e1a8fbe5a5a281",
-    "hksop-library @ git+https://github.com/ustcredapple-dotcom/HKSOP-Library.git@90e2aa4cc737359fdc740614b76d46c0540e455a",
+    "hksop-library @ git+https://github.com/ustcredapple-dotcom/HKSOP-Library.git@9a95d0ebf2313c497d6c56cc2bb73857fbe42f31",
 ]
 
 [project.optional-dependencies]
-cad = ["cadquery-ocp>=8.0.1,<9"]
+cad = ["cadquery-ocp>=8.0.1,<9", "numpy>=1.26"]
 
 [project.scripts]
 hksop-creator = "hksop_creator.__main__:main"

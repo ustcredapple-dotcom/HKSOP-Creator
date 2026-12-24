@@ -1,5 +1,7 @@
 # HKSOP Creator
 
+[按套件 ID 自动下载和装配](https://github.com/ustcredapple-dotcom/HKSOP-Library/tree/main/engineering/assemblies) · [从四个仓库开始](https://github.com/ustcredapple-dotcom/HKSOP-Layer/blob/main/docs/kits.zh-CN.md)
+
 **一个模块交付两个文件。** `module.step` 保存完整装配，`mapping.json` 保存 HKSOP/0.7 端口、映射、约束、安装基准、光高、控制属性和 STEP 摘要。日常布局可以把它当作一个器件。映射内部可以保留嵌套图，装调时再展开。
 
 ![两镜模块的 STEP 投影与名义光轴](docs/teaching-view.png)
