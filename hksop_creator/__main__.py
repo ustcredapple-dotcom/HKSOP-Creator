@@ -74,7 +74,7 @@ def main():
     pack.add_argument("output", type=Path)
     pack.add_argument("folders", nargs="+", type=Path)
     pack.add_argument("--root", type=Path, required=True)
-    audit = cmds.add_parser("check-fittings", help="Intersections with added hardware")
+    audit = cmds.add_parser("check-fittings", help="Check added hardware and moved motor screws")
     audit.add_argument("folder", type=Path)
     audit.add_argument("ids", nargs="*")
     audit.add_argument("--root", type=Path, required=True)

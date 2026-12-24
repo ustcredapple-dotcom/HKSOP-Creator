@@ -57,10 +57,21 @@ def check_kit(job):
         model = envelope._read(path)
     shapes = dict(zip(report["bindings"], registration.parts(model), strict=True))
     sites = {r["label"]: r for r in report["fittings"]["hardware"]}
+    drive = report["fittings"].get("drive") or {}
+    relocated = [
+        slot["moved_screw"]
+        for motor in drive.get("motors", {}).values()
+        for slot in motor["slots"]
+        if "moved_screw" in slot
+    ]
+    check(len(set(relocated)) == len(relocated), "Reused servo fastener")
+    check(set(relocated) <= shapes.keys() - sites.keys(), "Missing original servo fastener")
     bounds = {k: np.array(envelope._bounds(s)) for k, s in shapes.items()}
     result = dict(
         id=report["id"],
         pairs=0,
+        added=len(sites),
+        relocated=len(relocated),
         exceptions=[],
         overlap=[],
         unknown=[],
@@ -109,10 +120,33 @@ def check_kit(job):
                 if not all_parts and not (b in sites or req["category"] == "drive"):
                     continue
                 one(a, b, specs[req["id"]], req)
+        # Only the motor pilot can receive a moved M2. Its support is a
+        # clearance slot. A collision with the support must always be reported.
+        for index, motor in drive.get("motors", {}).items():
+            for slot in motor["slots"]:
+                a = slot.get("moved_screw")
+                if not a:
+                    continue
+                stock_id = report["fittings"]["existing"].get(a)
+                spec = req = None
+                if stock_id in ("v7-source-m2x10", "hardware-h2-r3-m2x10"):
+                    frame = motor.get("slot_local_to_world") or motor["legacy_local_to_world"]
+                    frame = np.asarray(frame).reshape(3, 4)
+                    end = slot["local_seat_z_mm"] + 10
+                    spec = dict(shape="cap", diameter=2, length=10)
+                    req = dict(
+                        base=frame @ [*slot["new_xy_mm"], end, 1],
+                        axis=-frame[:, 2],
+                        hosts=[f"{int(index):04d}_review_hiwonder-hx-30hm_2"]
+                        if slot["cover_bore_mm"] == 1.6
+                        else [],
+                    )
+                for b in shapes:
+                    one(a, b, spec, req)
     result["scope"] = (
-        "All added hardware against assembly"
+        "Added hardware and relocated motor screws against assembly"
         if all_parts
-        else "New hardware pairs and motor screws"
+        else "New hardware pairs and all revised motor screws"
     )
     return result
 

@@ -96,7 +96,7 @@ def plan(doc, parts, remaining, specs):
                     rx,
                     ry,
                     z - depth,
-                    -1,
+                    1,  # Axis runs from the threaded tip to the head seat.
                     f"镜架沉孔肩距安装面 {head:g} mm。板上 Ø3.3 孔，名义旋入 {depth:g} mm，须复核牙深和原架。",
                 )
         if remaining.get(pin) == 2:

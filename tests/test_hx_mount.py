@@ -184,3 +184,68 @@ class Drive(unittest.TestCase):
         self.assertAlmostEqual(requests[0]["base"][2], 31.5)
         self.assertAlmostEqual(requests[0]["base"][1], -10.25)
         self.assertFalse(h._both(case, changed[label])["blocked"])
+
+    def test_double_chamfer_retains_full_five_mm_grip(self):
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeCone
+
+        h, np = self.h, self.np
+        for a, b in [([7.5, 10.0], [8.30552244, 10.25]), ([32.5, -10.0], [32.75552244, -10.0])]:
+            with self.subTest(x=a[0]):
+                x, y = a
+                s = h.BRepPrimAPI_MakeBox(h.gp_Pnt(3.0, -15.0, -0.5), 34.0, 30.0, 5.0).Shape()
+                for z, r1, r2 in [(-0.5, 1.4, 1.1), (4.2, 1.1, 1.4)]:
+                    axis = h.gp_Ax2(h.gp_Pnt(x, y, z), h.gp_Dir(0, 0, 1))
+                    s = h._result(
+                        h.BRepAlgoAPI_Cut(s, BRepPrimAPI_MakeCone(axis, r1, r2, 0.3).Shape())
+                    )
+                s = h._result(h.BRepAlgoAPI_Cut(s, h._cylinder(x, y, -0.6, 1.1, 5.2)))
+                self.assertIn((x, y, 1.1, -0.2, 4.2), set(h._bores(s)))
+                part, slot = h._cut_slot(
+                    s, np.array(a), np.array(b), -0.2, 4.2, np.eye(4), double_chamfer=True
+                )
+                self.assertEqual(slot["local_seat_z_mm"], -0.5)
+                self.assertEqual(slot["clamp_mm"], 5.0)
+                self.assertGreater(slot["head_seat_area_mm2"], 4.9)
+                for shank_radius in (0.79, 1.0):
+                    screw = h._result(
+                        h.BRepAlgoAPI_Fuse(
+                            h._cylinder(*b, -0.5, shank_radius, 10.0),
+                            h._cylinder(*b, -2.5, 1.9, 2.0),
+                        )
+                    )
+                    self.assertFalse(h._both(screw, part)["blocked"])
+                req = []
+                key = "hardware-h2-r3-m2x10"
+                h._add_bolt(
+                    "plate",
+                    {},
+                    {},
+                    {},
+                    ["cover"],
+                    req,
+                    {key: 1},
+                    {key: dict(diameter=2, length=10, head_diameter=3.8)},
+                    slot,
+                    tuple(a),
+                    np.array(b),
+                    np.eye(4),
+                    "21",
+                )
+                self.assertAlmostEqual(req[0]["base"][2], 9.5)
+                self.assertAlmostEqual(slot["projection_mm"], 5.0)
+
+    def test_lc2m_side_open_pocket_and_preserved_floor(self):
+        h = self.h
+        block = h.BRepPrimAPI_MakeBox(h.gp_Pnt(-21.0, -45.4, 100.0), 20.0, 8.9, 11.57).Shape()
+        old = h._result(
+            h.BRepAlgoAPI_Cut(block, h._cylinder(-20.71120344, -36.67, 107.57, 2.25, 5.0))
+        )
+        head = h._cylinder(-19.905681, -36.92, 109.57, 1.9, 2.0)
+        self.assertTrue(h._both(old, head)["blocked"])
+        revised, removed = h._lc2m_cut(old)
+        self.assertLess(removed, 40.0)
+        self.assertFalse(h._both(revised, head)["blocked"])
+        self.assertAlmostEqual(h._distance(revised, head), 0.58, places=5)
+        self.assertAlmostEqual(
+            h._distance(revised, h._cylinder(-19.9, -36.92, 107.67, 0.5, 2.0)), 0.1, places=5
+        )

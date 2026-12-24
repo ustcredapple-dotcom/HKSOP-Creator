@@ -300,12 +300,18 @@ def _bridge_frame(shape):
     return result
 
 
-def _cut_slot(shape, a, b, lo, hi, frame, *, counter=False, rear=False):
+def _cut_slot(shape, a, b, lo, hi, frame, *, counter=False, rear=False, double_chamfer=False):
     # Preserve the seat and every existing counterbore. A circular screw
     # head is tested against the actual material immediately above the seat.
     shape = _bridge_frame(shape)
     margin = _ligament(shape, a, b, lo, hi)
     pad = margin < 1.0 or hi < PLANE - 0.01 or counter
+    if double_chamfer:
+        # R4 and LC2M-B: the measured straight bore excludes 0.30 at EACH
+        # end. The screw lands on the outer face, not the chamfer boundary.
+        # Rebuild the rim and sweep the slot through the full five mm.
+        check((lo, hi) == (-0.2, 4.2) and not counter, "Unexpected chamfered M2 bore")
+        lo = PLANE - 5.0
     if counter:
         check(lo == 2.0 and hi == 4.5, "Unknown counterbore shoulder")
         # Restore 0.5 of the original shoulder. M2 x 8 then projects 5 mm,
@@ -576,6 +582,85 @@ def _back_plate(parts, names, keys, frame, counts, specs, motor, record):
     return changed, pending
 
 
+def _lc2m_cut(source):
+    """Extend the open relief in the top corner without lowering its floor."""
+    tool = _slot(np.array([-24.0, -36.9]), np.array([-19.9, -36.9]), 2.5, 107.57, 4.1)
+    revised = _single(_result(BRepAlgoAPI_Cut(source, tool), True))
+    removed = cad.volume(source) - cad.volume(revised)
+    check(0.0 < removed < 40.0, "Unexpected side relief volume")
+    return revised, removed
+
+
+def _lc2m_relief(doc, parts, slots, checks):
+    """Only the LC2M side wall adjoining the lower face of bridge B-R1."""
+    for item in doc["occurrences"]:
+        if item["id"] != "custom-lc2m-s-r1":
+            continue
+        check(
+            item["sha256"] == "9a7a4fec116fad94a6c1d94c5cf7395f9e54223448931f72cd408217d76ad1d4",
+            "Unrecognized LC2M side wall",
+        )
+        position = item["poses"][0]
+        i, j = position["pairs"][0]
+        label = f"{j:04d}_{item['id']}_{item['instance']}_{i}"
+        check(label in parts, "Missing LC2M side wall")
+        tr = _matrix(position["transform"])
+        inv = np.linalg.inv(tr)
+        wall = _move(parts[label], inv)
+        # Identify the screw geometrically, independent of assembly order.
+        cx, cy, cz = -19.9, -36.9, 111.57
+        candidates = []
+        for s in slots:
+            if "moved_screw" not in s:
+                continue
+            head = _move(parts[s["moved_screw"]], inv)
+            if any(
+                abs(r - 1.9) < 0.0001 and abs(b - cz) < 0.001 and math.hypot(x - cx, y - cy) < 0.03
+                for x, y, r, _, b in _bores_at_head(head)
+            ):
+                candidates.append((s, head))
+        if not candidates:
+            continue
+        check(len(candidates) == 1, "LC2M mounting axis ambiguous")
+        target, head = candidates[0]
+        screw = target["moved_screw"]
+        revised, removed = _lc2m_cut(wall)
+        pair = _both(head, revised)
+        gap = _distance(head, revised)
+        check(gap > 0.55 and not pair["blocked"], "Insufficient M2 head clearance on LC2M")
+        pair.update(first=screw, second=label, distance_mm=gap)
+        checks.append(pair)
+        target["side_relief"] = dict(
+            part=label,
+            datum="LC2M-S-R1 STEP, opening at minimum X",
+            end_center_xy_mm=[cx, cy],
+            top_mm=cz,
+            floor_mm=107.57,
+            width_mm=5.0,
+            depth_mm=4.0,
+            edge_to_end_center_mm=1.1,
+            back_wall_mm=6.0,
+            m3_counter_edge_clearance_min_mm=math.hypot(4.9, 5.35) - 2.5 - 1.45,
+            removed_mm3=removed,
+            head_clearance_mm=gap,
+            installation="Seat the M2 screws on the bridge before fastening the side wall. "
+            "Detach the wall for straight driver access. Strength and torque unverified.",
+        )
+        return {label: _move(revised, tr)}
+    return {}
+
+
+def _bores_at_head(solid):
+    for f in cad.shapes(solid, TopAbs_FACE):
+        surf = BRepAdaptor_Surface(TopoDS.Face(f))
+        if surf.GetType() == GeomAbs_Cylinder:
+            c = surf.Cylinder()
+            if abs(c.Axis().Direction().Z()) > 0.99999:
+                x, y, _ = c.Axis().Location().Coord()
+                bounds = envelope._bounds(f)
+                yield x, y, c.Radius(), bounds[2], bounds[5]
+
+
 def upgrade(doc, parts, remaining, specs):
     """Return edited solids, requests for unbound fasteners and a JSON review."""
     changed, requests = {}, []
@@ -654,6 +739,9 @@ def upgrade(doc, parts, remaining, specs):
                     hi,
                     slot_frame,
                     counter="_custom-fz-" in label and lo == 2.0,
+                    double_chamfer=(
+                        "_custom-motor-h2d2-b-r4_" in label or "_custom-lc2m-b-r1_" in label
+                    ),
                 )
                 edited[label] = _move(plate, slot_frame)
                 data.update(
@@ -688,6 +776,7 @@ def upgrade(doc, parts, remaining, specs):
                 current | edited, names, keys, frame, left, specs, index, rec
             )
             edited.update(extra)
+            edited.update(_lc2m_relief(doc, current | edited, rec["slots"], checks))
             ask.extend(pending)
             rec["changed"] = sorted(edited)
             if any(test["blocked"] for test in checks):
